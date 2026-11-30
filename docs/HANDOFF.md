@@ -1,7 +1,8 @@
-# Handoff: Week 2 (2A–2G done, 2H next)
+# Handoff: Week 2 (2A–2H done with mocks; AWS smoke test pending)
 
-> For whoever picks this up next, person or Claude. Continue 2H from this
-> file, and delete it once Week 2 is complete.
+> For whoever picks this up next, person or Claude. Week 2 is done with mock
+> providers. Only the items in §3 that need AWS remain. Delete this file once
+> they are done, or fold them into the Week 3 plan.
 > The original phase design is in
 > `/Users/willsu/.claude/plans/based-on-this-plan-wiggly-simon.md`. That file
 > now holds the 2C plan.
@@ -235,6 +236,8 @@ Pushed as `4380a15`. CI run 46429533670 passed every job.
 
 ### 2G Bedrock adapters (code only, pending AWS)
 
+Pushed as `ef7fac6`. CI run 46434292838 passed every job.
+
 - **Decision (user, 2026-11-30):** generation uses the Anthropic SDK's Bedrock
   client (`AsyncAnthropicBedrockMantle`, Messages API), not boto3 Converse.
   The default model is **Claude Haiku 5.5** (`anthropic.claude-haiku-5-5`).
@@ -270,18 +273,40 @@ Pushed as `4380a15`. CI run 46429533670 passed every job.
     `migrations/versions/0002_chunks.py:28`. CI and the Makefile only check
     `app tests`.
 
-## 3. Remaining phases
-
-Only 2H remains.
-
 ### 2H Wrap-up
 
-- Run the full flow with mocks: 12 documents and at least 10 questions.
-- The PDF rejection path already has a test from 2C ingest
-  (`test_pdf_is_rejected_with_an_explicit_limitation`). Once upload or ask
-  interfaces exist, confirm that the limitation reaches the user.
-- Update the Week 2 checkboxes in the README and PLAN §7. Mark items that
-  depend on a real provider as "pending AWS".
+- **End-to-end test:** `tests/integration/test_dev_flow.py` runs all 11 dev
+  cases through `/api/ask` on the 12-document index and checks:
+  - Every abstention carries a limitation, and both insufficient-evidence
+    cases abstain.
+  - Every claim is cited.
+  - Every citation resolves through `/api/sources` to the same source key,
+    heading path, and line range, with a document version hash.
+  - The quoted claim text appears in the cited passage.
+  - At least one case answers with citations.
+- **PDF limitation reaches the operator:** `app.ingest.report_lines` is what
+  the CLI prints. The PDF test now asserts the printed line
+  `failed      fixture-runbook-pdf: unsupported format '.pdf': ...`. The
+  same message is stored in `ingestion_runs.error`. There is no upload
+  endpoint or UI yet.
+- **Checkboxes:** Week 2 in PLAN §7 is ticked, with scope changes noted (PDF
+  rejected, no upload endpoint). The smoke-test item stays open as **pending
+  AWS**. The README status is updated.
+- **Ad-hoc dev run against Compose, not a quality claim:** same as 2E.
+  - Both insufficient-evidence cases abstained.
+  - 5 of 9 answerable cases answered; cart, payment, and quote cite their
+    relevant document. The two architecture cases cite other service docs.
+  - deploy ×2, kafka, and frontend abstained.
+  - Every citation resolved.
+
+## 3. Remaining (pending AWS)
+
+- Enable an AWS account and region, and request Bedrock access for Titan
+  Text Embeddings V2 and Claude Haiku 5.5.
+- Run the smoke test and the other steps in the checklist at the end of
+  `docs/rag.md`: wire `PROVIDER_MODE=aws`, re-ingest with Titan, and re-tune
+  `RETRIEVAL_MAX_DISTANCE`.
+- Then tick the remaining PLAN §7 Week 2 item.
 
 ## 4. Open decisions
 

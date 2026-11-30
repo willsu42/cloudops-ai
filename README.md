@@ -4,14 +4,15 @@ An evidence-grounded incident investigation assistant, under construction. The r
 system is the [OpenTelemetry Demo](https://opentelemetry.io/docs/demo/), starting
 with its checkout flow.
 
-> **Status: Week 1 foundation, plus Week 2 phases 2A–2E.** This repository currently contains a local
-> application skeleton (API health checks, database schema, seed data, a status
-> page), a document corpus, and an ingestion pipeline that stores chunks with
-> **mock** embeddings, hybrid (full-text + vector) retrieval, a source lookup API,
-> and a question endpoint whose answers are grounded in citations, using a quoting
-> **mock** model. It does **not** yet
-> investigate incidents, call a real model, or deploy to AWS. See
-> [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for the roadmap.
+> **Status: Weeks 1 and 2 done with mock providers; the real-provider smoke test is
+> pending AWS.** This repository contains a local application skeleton (API health
+> checks, database schema, seed data), a document corpus, and an ingestion pipeline
+> that stores chunks with **mock** embeddings. It also has hybrid (full-text + vector)
+> retrieval, a source lookup API, a question endpoint whose answers are grounded in
+> citations using a quoting **mock** model, and an ask page with a citation viewer.
+> Bedrock adapters are written and tested without AWS, but not enabled. It does
+> **not** yet investigate incidents, call a real model, or deploy to AWS. See
+> [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for the roadmap (Week 2 checklist in §7).
 
 ## What exists
 

@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from app.db.models import EMBEDDING_DIM
-from app.ingest import IngestReport, ingest
+from app.ingest import IngestReport, ingest, report_lines
 from app.providers.embeddings import EmbeddingError, MockEmbeddingProvider
 from app.rag.chunking import chunk_markdown
 from app.seed import load_manifest
@@ -230,3 +230,11 @@ async def test_pdf_is_rejected_with_an_explicit_limitation(
     assert pdf_result.error == "unsupported format '.pdf': only Markdown (.md) is ingested"
     assert report.status == "failed"
     assert _counts(report)["ingested"] == 12  # the Markdown documents are unaffected
+
+    # The limitation reaches the operator: the CLI prints it on the document's line.
+    lines = report_lines(report)
+    assert (
+        "failed      fixture-runbook-pdf: "
+        "unsupported format '.pdf': only Markdown (.md) is ingested"
+    ) in lines
+    assert lines[-1] == f"run {report.run_id}: failed"

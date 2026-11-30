@@ -280,6 +280,17 @@ async def ingest(
     return report
 
 
+def report_lines(report: IngestReport) -> list[str]:
+    """What the CLI prints: one line per document, with any error, then the run status."""
+    lines = []
+    for r in report.results:
+        detail = f" ({r.chunks_written} chunks)" if r.chunks_written else ""
+        suffix = f": {r.error}" if r.error else ""
+        lines.append(f"{r.outcome:<11} {r.source_key}{detail}{suffix}")
+    lines.append(f"run {report.run_id}: {report.status}")
+    return lines
+
+
 async def _main() -> int:
     settings = load_settings()
     configure_logging(settings.log_level)
@@ -288,11 +299,8 @@ async def _main() -> int:
         report = await ingest(engine, settings.datasets_dir, get_embedding_provider(settings))
     finally:
         await engine.dispose()
-    for r in report.results:
-        detail = f" ({r.chunks_written} chunks)" if r.chunks_written else ""
-        suffix = f": {r.error}" if r.error else ""
-        print(f"{r.outcome:<11} {r.source_key}{detail}{suffix}")
-    print(f"run {report.run_id}: {report.status}")
+    for line in report_lines(report):
+        print(line)
     return 0 if report.status == "succeeded" else 1
 
 

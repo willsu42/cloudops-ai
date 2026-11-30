@@ -403,22 +403,24 @@ Plan for 6–8 hours of implementation, 1–2 hours of official documentation, a
 
 ### Week 2 — Ingestion and basic RAG
 
+*Status 2026-11-30: done with mock providers. Items that need a real provider are marked **pending AWS**; AWS is not enabled yet.*
+
 **Outcome:** ask questions about uploaded runbooks and inspect their sources.
 
-- [ ] Implement Markdown and text-based PDF ingestion with source locations and persisted status.
-- [ ] Add content-hash deduplication, document versions, embeddings, and exact vector search.
-- [ ] Implement a Bedrock generation adapter and evidence-grounded answer schema.
-- [ ] Add source lookup, citation validation, and empty-retrieval handling.
-- [ ] Run a real-provider smoke test; keep routine CI mocked.
+- [x] Implement Markdown ingestion with source locations and persisted status. *Changed:* PDF is rejected with an explicit limitation instead of parsed ([ADR 003](adr/003-chunk-storage-and-embeddings.md)). Documents come from the corpus manifest through `make ingest`; there is no upload endpoint yet.
+- [x] Add content-hash deduplication, document versions, embeddings, and exact vector search. Embeddings are a mock; hybrid full-text search was added early ([ADR 004](adr/004-hybrid-retrieval.md)).
+- [x] Implement a Bedrock generation adapter and evidence-grounded answer schema ([ADR 005](adr/005-grounded-answers-and-abstention.md), [docs/rag.md](rag.md)). Adapter code and tests only; **real calls pending AWS**.
+- [x] Add source lookup, citation validation, and empty-retrieval handling.
+- [ ] Run a real-provider smoke test; keep routine CI mocked. **Pending AWS.** Routine CI is mocked.
 
 **Deliverables:** ingestion pipeline, vector RAG endpoint, citation viewer prototype, ingestion fixtures.
 
 **Acceptance criteria:**
 
-- [ ] At least 12 documents and 10 labeled development questions complete the end-to-end path.
-- [ ] Re-uploading identical content does not duplicate active chunks.
-- [ ] Every displayed citation resolves to an accessible source version and location.
-- [ ] An unsupported PDF and an evidence-free question return explicit limitations.
+- [x] At least 12 documents and 10 labeled development questions complete the end-to-end path (12 documents and 11 dev cases with mocks, `tests/integration/test_dev_flow.py`). Measuring answer quality with a real model is **pending AWS**.
+- [x] Re-ingesting identical content does not duplicate active chunks.
+- [x] Every displayed citation resolves to an accessible source version and location.
+- [x] An unsupported PDF and an evidence-free question return explicit limitations. The PDF limitation is printed by the ingest CLI and recorded on the run; there is no upload UI yet.
 
 **Official learning resources:** [Bedrock Converse](https://docs.aws.amazon.com/bedrock/latest/userguide/conversation-inference.html), [Titan embeddings](https://docs.aws.amazon.com/bedrock/latest/userguide/titan-embedding-models.html), and [pgvector](https://github.com/pgvector/pgvector). Apply them by documenting the chosen model, dimensions, distance function, and re-indexing procedure.
 
