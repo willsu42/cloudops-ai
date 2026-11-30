@@ -10,8 +10,9 @@ label (``S1``, ``S2``, ...), and returns a JSON draft:
 The draft is untrusted. ``app/rag/citations.py`` parses and validates it, and
 drops every claim that does not cite a passage from this request (ADR 005).
 
-Only a deterministic mock exists until AWS access is set up. A Bedrock
-(Converse) provider is planned for phase 2G.
+The application uses a deterministic mock. The Bedrock provider (Claude via the
+Anthropic SDK) lives in ``app/providers/bedrock.py`` and is not enabled until it
+passes a real AWS smoke test; see docs/rag.md.
 """
 
 from __future__ import annotations

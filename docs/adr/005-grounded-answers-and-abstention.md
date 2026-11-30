@@ -133,11 +133,14 @@ dropped claims, invalid citations, and whether the answer abstained.
 
 ## Future extensions
 
-- **Bedrock (2G).**
-  - Converse with a system prompt that states these rules and requires JSON
-    output.
-  - At most one retry on a malformed draft, then abstain.
-  - Botocore Stubber tests, including malformed and fabricated drafts.
+- **Bedrock (2G, code done, pending AWS).** See [docs/rag.md](../rag.md).
+  - Claude through the Anthropic SDK's Bedrock client rather than Converse:
+    the SDK supports the JSON schema output format and typed errors
+    directly. The system prompt states these rules.
+  - At most one retry on a malformed or truncated draft, then abstain. A
+    refusal abstains without a retry.
+  - Tests use a mock HTTP transport around the real SDK client, including
+    malformed, truncated, and refused drafts.
 - **Quote anchoring.** Ask the model for a short verbatim quote per citation,
   and verify that the quote appears in the cited chunk.
 - **Entailment scoring.** Score claims with an NLI model or LLM judge in

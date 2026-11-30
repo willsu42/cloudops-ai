@@ -25,6 +25,7 @@ with its checkout flow.
 | Ingestion ([apps/backend/app/ingest.py](apps/backend/app/ingest.py)) | `python -m app.ingest` chunks and embeds every corpus document and stores 104 chunks. Repeat runs skip unchanged documents. A failed run keeps the previous chunks active. Only Markdown is accepted. Embeddings come from a deterministic **mock** with no semantic meaning. See [ADR 003](docs/adr/003-chunk-storage-and-embeddings.md). |
 | Retrieval ([apps/backend/app/rag/retrieval.py](apps/backend/app/rag/retrieval.py)) | Hybrid search over active chunks: PostgreSQL full-text (English stemming, any-term match) and exact cosine vector search, fused with Reciprocal Rank Fusion. It has an optional service filter and a vector distance cap. An empty result means "no evidence". `POST /api/ask` uses it. See [ADR 004](docs/adr/004-hybrid-retrieval.md). |
 | Ask ([apps/backend/app/rag/answer.py](apps/backend/app/rag/answer.py)) | `POST /api/ask {"question": ..., "services": [...]}` returns:<br>- claims, each citing retrieved passages<br>- every retrieved passage<br>- limitations<br>- an `abstained` flag<br>Claims that cite passages not retrieved for this request are removed. With no evidence, it abstains without calling the model. The mock model only quotes sentences from the sources. See [ADR 005](docs/adr/005-grounded-answers-and-abstention.md). |
+| Bedrock adapters ([apps/backend/app/providers/bedrock.py](apps/backend/app/providers/bedrock.py)) | Titan Text Embeddings V2 (1024 dimensions) and Claude Haiku 5.5 through the Anthropic SDK's Bedrock client. **Code only, pending AWS verification:** tested without AWS, and `PROVIDER_MODE=aws` is still refused. See [docs/rag.md](docs/rag.md). |
 | Evaluation ([datasets/evaluation](datasets/evaluation)) | Case schema, split rules, and 11 labeled development cases. No held-out test set yet. |
 | Frontend ([apps/frontend](apps/frontend)) | React page: ask a question, read the cited claims, limitations, or abstention, and open each citation to see the exact stored passage and its provenance. Also shows live backend readiness. |
 | CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) | Lint, type checks, tests (backend on pgvector), frontend build, secret scanning. |
@@ -178,6 +179,7 @@ docs/             Project plan, architecture, ADRs
 
 - [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md): eight-week plan (see its 2026-11-17 revision note)
 - [docs/architecture.md](docs/architecture.md): implemented local architecture vs. target
+- [docs/rag.md](docs/rag.md): embedding and drafting models, dimension, distance function, reindex procedure (pending AWS verification)
 - [docs/adr/](docs/adr/): architecture decision records (003: chunk storage, embedding dimension, accepted formats; 004: hybrid retrieval; 005: grounded answers and abstention)
 - [datasets/corpus/README.md](datasets/corpus/README.md): corpus sources and attribution
 

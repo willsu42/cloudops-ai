@@ -1,7 +1,8 @@
 """Embedding providers.
 
-Only a deterministic mock exists until AWS access is set up. Bedrock (Titan Text
-Embeddings V2, 1024 dimensions) is planned for phase 2G; see ADR 003.
+The application uses a deterministic mock. The Bedrock adapter (Titan Text
+Embeddings V2, 1024 dimensions) lives in ``app/providers/bedrock.py`` and is not
+enabled until it passes a real AWS smoke test; see ADR 003 and docs/rag.md.
 """
 
 from __future__ import annotations

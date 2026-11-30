@@ -113,8 +113,10 @@ From PROJECT_PLAN §3. These are planned components:
 - **Week 4:** a single bounded LangGraph investigation workflow with typed,
   read-only tools, persisted jobs, leases, and checkpoints. See
   [ADR 002](adr/002-single-bounded-agent.md).
-- **Weeks 2 and 4:** Amazon Bedrock adapters for generation (Converse) and
-  embeddings.
+- **Weeks 2 and 4:** Amazon Bedrock adapters for embeddings (Titan V2 through
+  `invoke_model`) and generation (Claude through the Anthropic SDK's Bedrock
+  client). The code exists since 2G and is pending a real AWS smoke test; see
+  [docs/rag.md](rag.md).
 - **Week 5:** Cognito authentication and per-resource authorization.
 - **Week 6:** AWS deployment. CloudFront + S3 frontend, ALB, one ECS Fargate
   task, private RDS PostgreSQL, Secrets Manager, CloudWatch, all provisioned by

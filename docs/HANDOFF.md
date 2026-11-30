@@ -1,6 +1,6 @@
-# Handoff: Week 2 (2A–2F done, 2G next)
+# Handoff: Week 2 (2A–2G done, 2H next)
 
-> For whoever picks this up next, person or Claude. Continue 2G–2H from this
+> For whoever picks this up next, person or Claude. Continue 2H from this
 > file, and delete it once Week 2 is complete.
 > The original phase design is in
 > `/Users/willsu/.claude/plans/based-on-this-plan-wiggly-simon.md`. That file
@@ -210,6 +210,8 @@ Pushed as `149277d`.
 
 ### 2F Ask and citation UI
 
+Pushed as `4380a15`. CI run 46429533670 passed every job.
+
 - `vite.config.ts` proxies `/api` as well as `/health`.
 - `src/services/api.ts`: typed `ask()` and `fetchSource()`. Each returns a
   `Result` and maps HTTP 400/422/502/503/404 to short, safe messages. Only a
@@ -231,23 +233,46 @@ Pushed as `149277d`.
   cited claim whose `/api/sources` lookup resolved (Quote Service, lines
   8–17), and the checkout-failures question abstained.
 
+### 2G Bedrock adapters (code only, pending AWS)
+
+- **Decision (user, 2026-11-30):** generation uses the Anthropic SDK's Bedrock
+  client (`AsyncAnthropicBedrockMantle`, Messages API), not boto3 Converse.
+  The default model is **Claude Haiku 5.5** (`anthropic.claude-haiku-5-5`).
+  Embeddings use boto3 `invoke_model` with Titan V2.
+- **Dependencies:** `anthropic` 2.4.0 and `boto3` 1.43.123. mypy ignores
+  missing imports for `boto3.*` and `botocore.*`.
+- **`app/providers/bedrock.py`:**
+  - `BedrockEmbeddingProvider`: one text per call, `dimensions=1024`,
+    `normalize=true`, run through `asyncio.to_thread`. Empty inputs and inputs
+    over 50,000 characters are rejected before any call.
+  - `BedrockLLMProvider`:
+    - Sends the ADR 005 system prompt with passages in `<passage>` tags; a
+      literal `</passage` inside a passage is escaped.
+    - JSON schema output format, `effort: low`, `max_tokens` 8,000, no
+      sampling parameters.
+    - A malformed or truncated draft is retried once, then grounding
+      abstains. A refusal becomes an abstention without a retry.
+  - `create_bedrock_providers(region=...)` builds both from the default AWS
+    credential chain. **It is not wired in:** `PROVIDER_MODE=aws` is still
+    refused.
+  - Errors carry only the AWS error code or HTTP status.
+- **Tests:** `tests/unit/test_bedrock.py` (21 tests).
+  - Embeddings: botocore Stubber validates the request against the
+    bedrock-runtime service model.
+  - Drafting: the real SDK client over an `httpx2.MockTransport`.
+- **Docs:**
+  - New `docs/rag.md`: models, dimension, cosine distance, reindex
+    procedure, and a checklist for enabling AWS mode.
+  - ADR 003, ADR 005, architecture.md, and the README updated.
+- **Local verification:** 130 backend tests pass (`REQUIRE_DB_TESTS=1`).
+  ruff and `mypy app tests` pass; `uv lock --check` passes.
+  - **Pre-existing, not from 2G:** `mypy .` reports one error in
+    `migrations/versions/0002_chunks.py:28`. CI and the Makefile only check
+    `app tests`.
+
 ## 3. Remaining phases
 
-2G can start now. 2H comes last.
-
-### 2G Bedrock adapter (code only)
-
-- `app/providers/bedrock.py`:
-  - Embeddings use Titan V2 through `invoke_model`, with `dimensions=1024` and
-    `normalize=true`.
-  - Generation uses Converse, with a system prompt stating the ADR 005 rules
-    and JSON output. Retry at most once on a malformed draft, then abstain.
-  - Tests use botocore Stubber.
-  - Needs a new boto3 dependency.
-- `PROVIDER_MODE=aws` **stays refused** until a real smoke test passes.
-- Add `docs/rag.md` covering the model, dimension, cosine distance, and the
-  reindex procedure, marked "pending AWS verification". It can refer to
-  ADR 003.
+Only 2H remains.
 
 ### 2H Wrap-up
 

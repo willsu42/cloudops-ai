@@ -167,9 +167,10 @@ tune yet.
 ## Future extensions
 
 - **Real embeddings (2G and after AWS):**
-  - Add a `BedrockEmbeddingProvider` for Titan V2 through `invoke_model`, with
-    `dimensions=1024` and `normalize=true`.
-  - Test it with botocore Stubber, then run a cost-capped smoke test.
+  - Done in 2G: `BedrockEmbeddingProvider` for Titan V2 through
+    `invoke_model`, with `dimensions=1024` and `normalize=true`, tested with
+    botocore Stubber. See [docs/rag.md](../rag.md).
+  - Still to do: a cost-capped smoke test against real AWS.
   - Re-ingest. The new `embedding_model` makes new sets, which replace the mock
     sets through the same atomic switch.
 - **A different dimension:**
