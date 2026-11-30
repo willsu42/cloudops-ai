@@ -1,6 +1,6 @@
-# Handoff: Week 2 (2A–2E done, 2F next)
+# Handoff: Week 2 (2A–2F done, 2G next)
 
-> For whoever picks this up next, person or Claude. Continue 2F–2H from this
+> For whoever picks this up next, person or Claude. Continue 2G–2H from this
 > file, and delete it once Week 2 is complete.
 > The original phase design is in
 > `/Users/willsu/.claude/plans/based-on-this-plan-wiggly-simon.md`. That file
@@ -144,7 +144,9 @@ planned.
   **not** enough to answer. 2E must abstain when the cited chunks don't
   support a claim, and mock behavior must not fake support.
 
-### 2E Generation, citations, and abstention (ADR 005): done, not committed yet
+### 2E Generation, citations, and abstention (ADR 005)
+
+Pushed as `149277d`.
 
 - **`app/providers/llm.py`:**
   - `Evidence(label, title, heading_path, text)`.
@@ -206,20 +208,32 @@ planned.
   - The architecture cases cite the shipping, quote, and checkout docs, not
     `architecture.md`.
 
-## 3. Remaining phases
-
-Dependencies: 2F, and 2G any time. 2H comes last.
-
 ### 2F Ask and citation UI
 
-- An Ask page and a citation component. Clicking a citation opens the source
-  passage. Sanitize Markdown and disallow raw HTML.
-- Add `/api` to the proxy in `vite.config.ts`.
-- Component tests cover: answer, abstention, errors, opening a citation.
-- Present claims with their citation labels as the evidence. Show the summary
-  as orientation only, and always show the limitations (ADR 005).
-- Clicking a citation calls `GET /api/sources/{chunk_id}` and shows the passage,
-  heading path, line range, and the `source_url` / `source_file_url` links.
+- `vite.config.ts` proxies `/api` as well as `/health`.
+- `src/services/api.ts`: typed `ask()` and `fetchSource()`. Each returns a
+  `Result` and maps HTTP 400/422/502/503/404 to short, safe messages. Only a
+  short string `detail` from the API is ever shown.
+- `src/components/AskPanel.tsx`: question form; claims listed with citation
+  label buttons; the summary is labelled "orientation only"; limitations are
+  always shown; abstention gets its own badge.
+- `src/components/SourcePassage.tsx`: fetches `GET /api/sources/{chunk_id}`
+  and shows the heading path, line range, revision, license, attribution, and
+  the passage. The passage is **plain text** (React-escaped, `pre-wrap`).
+  Markdown is not rendered, so no sanitizer dependency is needed. Links are
+  rendered only for `http(s)` URLs (`safeHttpUrl`). The panel is keyed by
+  `chunk_id`, so opening another citation remounts it.
+- Tests: `src/components/AskPanel.test.tsx` covers answer, abstention, every
+  error mapping, unreachable API, blank input, opening a passage (script
+  text stays text, `javascript:` link dropped), closing it, and a 404 source.
+- **Local verification:** 21 frontend tests pass; lint, typecheck, and build
+  pass. Through the Vite proxy against Compose, the quote question returned a
+  cited claim whose `/api/sources` lookup resolved (Quote Service, lines
+  8–17), and the checkout-failures question abstained.
+
+## 3. Remaining phases
+
+2G can start now. 2H comes last.
 
 ### 2G Bedrock adapter (code only)
 

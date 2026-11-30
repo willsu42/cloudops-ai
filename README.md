@@ -26,7 +26,7 @@ with its checkout flow.
 | Retrieval ([apps/backend/app/rag/retrieval.py](apps/backend/app/rag/retrieval.py)) | Hybrid search over active chunks: PostgreSQL full-text (English stemming, any-term match) and exact cosine vector search, fused with Reciprocal Rank Fusion. It has an optional service filter and a vector distance cap. An empty result means "no evidence". `POST /api/ask` uses it. See [ADR 004](docs/adr/004-hybrid-retrieval.md). |
 | Ask ([apps/backend/app/rag/answer.py](apps/backend/app/rag/answer.py)) | `POST /api/ask {"question": ..., "services": [...]}` returns:<br>- claims, each citing retrieved passages<br>- every retrieved passage<br>- limitations<br>- an `abstained` flag<br>Claims that cite passages not retrieved for this request are removed. With no evidence, it abstains without calling the model. The mock model only quotes sentences from the sources. See [ADR 005](docs/adr/005-grounded-answers-and-abstention.md). |
 | Evaluation ([datasets/evaluation](datasets/evaluation)) | Case schema, split rules, and 11 labeled development cases. No held-out test set yet. |
-| Frontend ([apps/frontend](apps/frontend)) | React page showing live backend readiness. |
+| Frontend ([apps/frontend](apps/frontend)) | React page: ask a question, read the cited claims, limitations, or abstention, and open each citation to see the exact stored passage and its provenance. Also shows live backend readiness. |
 | CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) | Lint, type checks, tests (backend on pgvector), frontend build, secret scanning. |
 
 ## Prerequisites
@@ -69,7 +69,7 @@ make frontend   # start the Vite dev server at http://localhost:5173
 
 Then:
 
-- <http://localhost:5173>: status page. It should say **Ready**.
+- <http://localhost:5173>: ask page and status. The status should say **Ready**. Run `make seed` and `make ingest` first so questions have an index.
 - <http://localhost:8000/health/ready>: `{"status":"ready","checks":{"database":"ok","vector_extension":"ok"}}`
 - <http://localhost:8000/docs>: generated API docs.
 
