@@ -11,7 +11,7 @@ BACKEND := apps/backend
 FRONTEND := apps/frontend
 
 .PHONY: help setup up down clean migrate seed ingest logs test test-db test-db-down \
-        test-backend test-frontend lint fmt frontend
+        test-backend test-frontend lint fmt frontend smoke-aws
 
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -65,3 +65,6 @@ fmt: ## Auto-format and fix lint where possible
 
 frontend: ## Start the Vite dev server (proxies /health to the API)
 	cd $(FRONTEND) && $(PNPM) dev
+
+smoke-aws: ## BILLED: 1 Titan + 2 Claude requests on Bedrock; needs AWS_PROFILE and AWS_REGION
+	cd $(BACKEND) && uv run python -m app.smoke_bedrock

@@ -96,7 +96,19 @@ creates new sets instead of overwriting old ones.
       Embeddings V2 and the drafting model in that region.
 - [ ] Smoke test: embed one chunk (1024 finite values) and draft one answer
       from real passages. Confirm the draft passes `ground()` and cites only
-      supplied labels.
+      supplied labels. Run it with
+      `AWS_PROFILE=<profile> AWS_REGION=<region> make smoke-aws`
+      ([`app/smoke_bedrock.py`](../apps/backend/app/smoke_bedrock.py)).
+      - **Billed:** one Titan request and two Claude requests, plus at most
+        one retry each on a malformed draft. It needs no database.
+      - Passages are the first five chunks of the quote service document.
+      - `embed`: a 1024-value, finite, unit-length vector.
+      - `answer` (`dev-quote-001`): the draft parses, with no unknown labels
+        and no dropped claims. Abstaining here is only a warning.
+      - `abstain` (`dev-insufficient-001`): the draft parses and cites no
+        unknown labels. Whether it abstains is printed, not asserted.
+      - Exit code 0 means every check passed. Errors print only an AWS error
+        code or HTTP status.
 - [ ] Re-ingest the corpus with Titan and re-tune `RETRIEVAL_MAX_DISTANCE` on
       the dev set.
 - [ ] Wire `PROVIDER_MODE=aws` to `create_bedrock_providers`, add region and

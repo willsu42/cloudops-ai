@@ -303,7 +303,13 @@ Pushed as `ef7fac6`. CI run 46434292838 passed every job.
 
 - Enable an AWS account and region, and request Bedrock access for Titan
   Text Embeddings V2 and Claude Haiku 5.5.
-- Run the smoke test and the other steps in the checklist at the end of
+- The smoke-test script is written and tested offline
+  (`apps/backend/app/smoke_bedrock.py`, `tests/unit/test_smoke_bedrock.py`)
+  but **has not been run against AWS**. Run
+  `AWS_PROFILE=<profile> AWS_REGION=<region> make smoke-aws` (billed: one
+  Titan and two Claude requests). The item stays unchecked until it prints
+  `smoke test passed`.
+- Then the other steps in the checklist at the end of
   `docs/rag.md`: wire `PROVIDER_MODE=aws`, re-ingest with Titan, and re-tune
   `RETRIEVAL_MAX_DISTANCE`.
 - Then tick the remaining PLAN §7 Week 2 item.

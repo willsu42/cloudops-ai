@@ -121,6 +121,10 @@ make lint       # ruff format check, ruff lint, mypy, eslint, tsc
 make fmt        # auto-format / auto-fix
 ```
 
+`make smoke-aws` is separate and **billed**: it sends one Titan and two Claude
+requests to Bedrock with your AWS credentials (`AWS_PROFILE`, `AWS_REGION`). It is
+never part of `make test` or CI. See [docs/rag.md](docs/rag.md).
+
 Backend tests run on the host against a **separate** database from
 [docker-compose.test.yml](docker-compose.test.yml): project
 `cloudops-ai-test`, port 55432, database `cloudops_test`, stored in tmpfs. The
