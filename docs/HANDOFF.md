@@ -1,4 +1,4 @@
-# Handoff: Week 2 (2A–2H done with mocks; AWS smoke test pending)
+# Handoff: Week 2 done with mocks; Week 3 3A done (AWS smoke test pending)
 
 > For whoever picks this up next, person or Claude. Week 2 is done with mock
 > providers. Only the items in §3 that need AWS remain. Delete this file once
@@ -298,6 +298,29 @@ Pushed as `ef7fac6`. CI run 46434292838 passed every job.
     relevant document. The two architecture cases cite other service docs.
   - deploy ×2, kafka, and frontend abstained.
   - Every citation resolved.
+
+### 3A Evaluation runner (mock-safe)
+
+- `app/evaluation/run.py` (`make eval`) runs one split through `vector`,
+  `lexical` and `hybrid` retrieval and, by default, through drafting and
+  grounding. Metric functions are in `app/evaluation/metrics.py`. It writes
+  `manifest.json`, `cases.jsonl`, `summary.json` and `review.jsonl` to
+  `results/eval/<time>-<commit>/` (git-ignored). See `docs/evaluation.md`.
+- `app/rag/answer.py`: `answer_from_retrieved` was extracted from
+  `answer_question`, so the runner answers from each mode's passages through
+  the same grounding as `/api/ask`. `/api/ask` is unchanged.
+- Relevance is document-level (cases label source keys). Recall@k and MRR@k
+  are over answerable cases only.
+- The run refuses an empty index. The manifest records commit, dirty flag,
+  case-file and corpus-manifest hashes, the active index, models, the drafting
+  prompt hash (null for the mock), retrieval settings, and `providers: mock`
+  with "not a quality result".
+- Tests: `tests/unit/test_eval_metrics.py` and
+  `tests/integration/test_eval_run.py` (structure only, no score thresholds).
+- **Mock run, not a quality claim** (dev, k=5): vector recall 0.000 (mock
+  vectors match nothing within the distance cap), lexical and hybrid 0.722.
+- Not in 3A: access-scope filters (3B), the no-RAG baseline and `test.jsonl`
+  (3C, with real providers). PLAN Week 3 has a progress note; nothing ticked.
 
 ## 3. Remaining (pending AWS)
 

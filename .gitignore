@@ -254,3 +254,6 @@ evaluations/results/raw/
 # Editors / OS
 .DS_Store
 .idea/
+
+# Evaluation run output (make eval)
+/results/

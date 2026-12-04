@@ -434,6 +434,11 @@ Plan for 6–8 hours of implementation, 1–2 hours of official documentation, a
 - [ ] Test exact error codes, stale document versions, irrelevant questions, and inaccessible documents.
 - [ ] Select a chunking/top-k configuration using development data only.
 
+> **Progress (3A):** the evaluation runner (`make eval`) and a draft
+> `docs/evaluation.md` exist and are tested with mock providers. Lexical search
+> and RRF were added in Week 2 (ADR 004). No item is ticked: the metrics item
+> needs a run with real providers, and authorization filters are not built yet.
+
 **Deliverables:** evaluation runner, baseline results, ADR 003, draft `docs/evaluation.md`.
 
 **Acceptance criteria:**

@@ -7,11 +7,13 @@ COMPOSE := docker compose
 TEST_COMPOSE := docker compose -f docker-compose.test.yml
 TEST_DB_HOST_PORT ?= 55432
 TEST_DATABASE_URL ?= postgresql+asyncpg://cloudops:cloudops@127.0.0.1:$(TEST_DB_HOST_PORT)/cloudops_test
+DB_HOST_PORT ?= 5433
+EVAL_DATABASE_URL ?= postgresql+asyncpg://cloudops:cloudops@127.0.0.1:$(DB_HOST_PORT)/cloudops
 BACKEND := apps/backend
 FRONTEND := apps/frontend
 
 .PHONY: help setup up down clean migrate seed ingest logs test test-db test-db-down \
-        test-backend test-frontend lint fmt frontend smoke-aws
+        test-backend test-frontend lint fmt frontend smoke-aws eval
 
 help: ## Show available targets
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  %-14s %s\n", $$1, $$2}'
@@ -65,6 +67,9 @@ fmt: ## Auto-format and fix lint where possible
 
 frontend: ## Start the Vite dev server (proxies /health to the API)
 	cd $(FRONTEND) && $(PNPM) dev
+
+eval: ## Run the dev evaluation (retrieval metrics, answers, timing) into results/eval/
+	cd $(BACKEND) && DATABASE_URL=$(EVAL_DATABASE_URL) uv run python -m app.evaluation.run $(EVAL_ARGS)
 
 smoke-aws: ## BILLED: 1 Titan + 2 Claude requests on Bedrock; needs AWS_PROFILE and AWS_REGION
 	cd $(BACKEND) && uv run python -m app.smoke_bedrock

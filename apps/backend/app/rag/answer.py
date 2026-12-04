@@ -87,12 +87,25 @@ async def answer_question(
         candidates=settings.retrieval_candidates,
         services=services,
     )
+    return await answer_from_retrieved(
+        llm, question, retrieved, embedding_model=embeddings.model_id
+    )
+
+
+async def answer_from_retrieved(
+    llm: LLMProvider,
+    question: str,
+    retrieved: Sequence[RetrievedChunk],
+    *,
+    embedding_model: str,
+) -> Answer:
+    """Steps 2-4 for passages already retrieved (the evaluation runner reuses this)."""
     by_label = {f"S{i}": chunk for i, chunk in enumerate(retrieved, start=1)}
     labels = {chunk.chunk_id: label for label, chunk in by_label.items()}
 
     if not retrieved:
         log.info("ask abstained", extra={"reason": "no_evidence"})
-        return Answer(True, "", (), (NO_EVIDENCE,), (), labels, None, embeddings.model_id)
+        return Answer(True, "", (), (NO_EVIDENCE,), (), labels, None, embedding_model)
 
     evidence = [
         Evidence(label=label, title=c.title, heading_path=c.heading_path, text=c.text)
@@ -123,5 +136,5 @@ async def answer_question(
         retrieved=tuple(retrieved),
         labels=labels,
         llm_model=llm.model_id,
-        embedding_model=embeddings.model_id,
+        embedding_model=embedding_model,
     )

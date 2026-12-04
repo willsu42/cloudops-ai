@@ -125,6 +125,12 @@ make fmt        # auto-format / auto-fix
 requests to Bedrock with your AWS credentials (`AWS_PROFILE`, `AWS_REGION`). It is
 never part of `make test` or CI. See [docs/rag.md](docs/rag.md).
 
+`make eval` runs the dev evaluation cases against the local index (after
+`make seed` and `make ingest`). It reports Recall@5, MRR@5, abstention, citation and
+timing figures for vector, lexical and hybrid retrieval, and writes a run record to
+`results/eval/`. With mock providers these numbers are **not** quality results. See
+[docs/evaluation.md](docs/evaluation.md).
+
 Backend tests run on the host against a **separate** database from
 [docker-compose.test.yml](docker-compose.test.yml): project
 `cloudops-ai-test`, port 55432, database `cloudops_test`, stored in tmpfs. The
@@ -185,6 +191,7 @@ docs/             Project plan, architecture, ADRs
 - [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md): eight-week plan (see its 2026-11-17 revision note)
 - [docs/architecture.md](docs/architecture.md): implemented local architecture vs. target
 - [docs/rag.md](docs/rag.md): embedding and drafting models, dimension, distance function, reindex procedure (pending AWS verification)
+- [docs/evaluation.md](docs/evaluation.md): evaluation runner, metric definitions, run record, citation review (draft; no quality results yet)
 - [docs/adr/](docs/adr/): architecture decision records (003: chunk storage, embedding dimension, accepted formats; 004: hybrid retrieval; 005: grounded answers and abstention)
 - [datasets/corpus/README.md](datasets/corpus/README.md): corpus sources and attribution
 
