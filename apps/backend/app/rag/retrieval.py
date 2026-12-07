@@ -8,12 +8,19 @@ Two channels rank candidates independently (ADR 004):
   (English stemming, stop words removed). Query terms are OR-ed, so a chunk
   matching some of the terms still counts, and ``ts_rank`` orders the matches.
 
+Exact identifiers: the full-text parser splits ``SHIPPING_ADDR`` into
+``ship`` and ``addr``, and the OR-ed query would rank any chunk about shipping
+alongside it. So for identifiers in the query (``UPPER_SNAKE``,
+``snake_case``), lexical matches whose raw text contains every identifier as a
+whole word, ignoring case, sort first (ADR 004 addendum).
+
 Reciprocal Rank Fusion combines them: ``score = sum(1 / (RRF_K + rank))`` over
 the channels that returned the chunk. RRF uses ranks only, so the two channels'
 incomparable raw scores never need calibrating against each other.
 
-All filters (active set, embedding model, services, distance cap) are applied
-in the same query that ranks, so filtering never shrinks the top k. Ties are
+All filters (access scope, active set, embedding model, services, distance
+cap) are applied in the same query that ranks, so filtering never shrinks the
+top k and a chunk the caller may not read is never a candidate (ADR 006). Ties are
 broken by chunk id, so results are deterministic.
 
 An empty result is a normal outcome: no stored chunk matched well enough to be
@@ -23,12 +30,13 @@ only *candidate* evidence; whether it supports an answer is decided later.
 
 from __future__ import annotations
 
+import re
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass, replace
 from typing import Any
 
-from sqlalchemy import Select, Text, cast, func, literal, select
+from sqlalchemy import Select, Text, and_, case, cast, func, literal, select
 from sqlalchemy.dialects.postgresql import REGCONFIG, TSQUERY
 from sqlalchemy.ext.asyncio import AsyncEngine
 
@@ -38,6 +46,9 @@ from app.providers.embeddings import EmbeddingProvider, validate_embeddings
 MAX_QUERY_CHARS = 2000
 RRF_K = 60  # the constant from Cormack et al. (2009); damps the weight of top ranks
 TEXT_SEARCH_CONFIG = "english"  # must match migration 0003
+# Words joined by underscores, e.g. DB_POOL_TIMEOUT or app_ads_requests.
+IDENTIFIER = re.compile(r"\b[A-Za-z][A-Za-z0-9]*(?:_[A-Za-z0-9]+)+\b")
+MAX_IDENTIFIERS = 5
 
 
 class RetrievalError(Exception):
@@ -94,7 +105,7 @@ async def _active_models(engine: AsyncEngine) -> set[str]:
         return set(rows)
 
 
-def _base(score: Any, services: Sequence[str] | None) -> Select[Any]:
+def _base(score: Any, services: Sequence[str] | None, scopes: Collection[str]) -> Select[Any]:
     stmt = (
         select(
             DocumentChunk.id,
@@ -109,7 +120,7 @@ def _base(score: Any, services: Sequence[str] | None) -> Select[Any]:
         )
         .join(ChunkSet, ChunkSet.id == DocumentChunk.chunk_set_id)
         .join(Document, Document.id == ChunkSet.document_id)
-        .where(ChunkSet.is_active)
+        .where(ChunkSet.is_active, Document.access_scope.in_(sorted(scopes)))
     )
     if services:
         stmt = stmt.where(Document.service_slug.in_(services))
@@ -147,10 +158,13 @@ async def vector_search(
     *,
     top_k: int,
     max_distance: float,
+    scopes: Collection[str],
     services: Sequence[str] | None = None,
 ) -> list[RetrievedChunk]:
     """Nearest chunks by cosine distance (lower is closer); ``score`` is the distance."""
     query = _validate(query, top_k)
+    if not scopes:
+        return []  # the caller may read nothing
     if services:
         await _check_services(engine, services)
 
@@ -168,7 +182,7 @@ async def vector_search(
     validate_embeddings(vectors, expected=1, dim=provider.dim)
     distance = DocumentChunk.embedding.cosine_distance(vectors[0])
     stmt = (
-        _base(distance.label("score"), services)
+        _base(distance.label("score"), services, scopes)
         .where(ChunkSet.embedding_model == provider.model_id, distance <= max_distance)
         .order_by(distance, DocumentChunk.id)
         .limit(top_k)
@@ -181,10 +195,16 @@ async def lexical_search(
     query: str,
     *,
     top_k: int,
+    scopes: Collection[str],
     services: Sequence[str] | None = None,
 ) -> list[RetrievedChunk]:
-    """Full-text matches, any query term (higher ``score`` is better)."""
+    """Full-text matches, any query term (higher ``score`` is better).
+
+    Chunks containing every identifier of the query verbatim sort first.
+    """
     query = _validate(query, top_k)
+    if not scopes:
+        return []
     if services:
         await _check_services(engine, services)
 
@@ -195,13 +215,30 @@ async def lexical_search(
     # Normalization 1 divides by 1 + log(document length), so long chunks do not
     # win just by repeating common terms.
     rank = func.ts_rank(DocumentChunk.search_vector, tsquery, 1)
+    order: list[Any] = [rank.desc(), DocumentChunk.id]
+    identifiers = identifiers_in(query)
+    if identifiers:
+        # Match the identifier itself in the raw text, case-insensitively and as
+        # a whole word (\m, \M; underscores are word characters). A stemmed
+        # phrase query would also match prose such as "synthetic requests".
+        # Identifiers are [A-Za-z0-9_] only, so they are safe inside a regex.
+        exact = and_(*(DocumentChunk.text.op("~*")(rf"\m{ident}\M") for ident in identifiers))
+        order.insert(0, case((exact, 0), else_=1))
     stmt = (
-        _base(rank.label("score"), services)
+        _base(rank.label("score"), services, scopes)
         .where(DocumentChunk.search_vector.op("@@")(tsquery))
-        .order_by(rank.desc(), DocumentChunk.id)
+        .order_by(*order)
         .limit(top_k)
     )
     return await _run(engine, stmt, "lexical")
+
+
+def identifiers_in(query: str) -> list[str]:
+    """Distinct underscore identifiers in the query, in order, at most MAX_IDENTIFIERS."""
+    seen: dict[str, None] = {}
+    for match in IDENTIFIER.findall(query):
+        seen.setdefault(match.lower(), None)
+    return list(seen)[:MAX_IDENTIFIERS]
 
 
 def _first(a: float | None, b: float | None) -> float | None:
@@ -236,13 +273,22 @@ async def retrieve(
     top_k: int,
     max_distance: float,
     candidates: int,
+    scopes: Collection[str],
     services: Sequence[str] | None = None,
 ) -> list[RetrievedChunk]:
     """Hybrid retrieval: each channel returns ``candidates`` chunks, fused to ``top_k``."""
     if candidates < top_k:
         raise InvalidQuery("candidates must be at least top_k")
     vector = await vector_search(
-        engine, provider, query, top_k=candidates, max_distance=max_distance, services=services
+        engine,
+        provider,
+        query,
+        top_k=candidates,
+        max_distance=max_distance,
+        scopes=scopes,
+        services=services,
     )
-    lexical = await lexical_search(engine, query, top_k=candidates, services=services)
+    lexical = await lexical_search(
+        engine, query, top_k=candidates, scopes=scopes, services=services
+    )
     return fuse([vector, lexical], top_k=top_k)

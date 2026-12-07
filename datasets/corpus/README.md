@@ -37,7 +37,9 @@ Code snippets quoted inside them come from
 (Apache-2.0).
 
 `manifest.json` records, per document: source URL, source file URL at the
-pinned commit, title, kind, service, and whether the copy was modified. The
+pinned commit, title, kind, service, and whether the copy was modified. An
+optional `access_scope` (default `public`) limits who may retrieve the
+document; see ADR 006. The
 seed script computes the SHA-256 content hash from the local file.
 
 ### Documentation revision vs application version

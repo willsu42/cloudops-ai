@@ -22,6 +22,7 @@ from pydantic import BaseModel, ConfigDict
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.core.access import DEFAULT_ACCESS_SCOPE, SCOPE_PATTERN
 from app.core.config import load_settings
 from app.core.logging import configure_logging
 from app.db import create_engine
@@ -54,6 +55,7 @@ class ManifestDocument(_Strict):
     source_file_url: str
     source_revision: str
     modified: bool
+    access_scope: str = DEFAULT_ACCESS_SCOPE
     # Overrides the manifest-level retrieval date for documents fetched later.
     retrieved_on: date | None = None
 
@@ -100,6 +102,8 @@ def load_manifest(datasets_dir: Path) -> Manifest:
     for doc in manifest.documents:
         if doc.service is not None and doc.service not in slugs:
             raise ValueError(f"{doc.source_key}: unknown service {doc.service!r}")
+        if not SCOPE_PATTERN.fullmatch(doc.access_scope):
+            raise ValueError(f"{doc.source_key}: invalid access scope {doc.access_scope!r}")
     return manifest
 
 
@@ -123,6 +127,7 @@ def build_rows(manifest: Manifest, repo_root: Path) -> dict[str, list[dict[str, 
                 "kind": doc.kind,
                 "service_slug": doc.service,
                 "source_url": doc.source_url,
+                "access_scope": doc.access_scope,
             }
         )
         versions.append(
@@ -161,7 +166,10 @@ async def seed(engine: AsyncEngine, datasets_dir: Path) -> dict[str, int]:
         await conn.execute(
             stmt.on_conflict_do_update(
                 index_elements=[Document.source_key],
-                set_={c: stmt.excluded[c] for c in ("title", "kind", "service_slug", "source_url")},
+                set_={
+                    c: stmt.excluded[c]
+                    for c in ("title", "kind", "service_slug", "source_url", "access_scope")
+                },
             )
         )
         # Identical content for a document is stored once: a later revision with

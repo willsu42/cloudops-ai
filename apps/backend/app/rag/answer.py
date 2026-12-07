@@ -1,7 +1,8 @@
 """Answer a question from retrieved evidence, or abstain (ADR 005).
 
-1. Retrieve (hybrid). If nothing is retrieved, abstain **without** calling the
-   model: there is nothing it could cite.
+1. Retrieve (hybrid), limited to the caller's scopes. If nothing is
+   retrieved, abstain **without** calling the model: there is nothing it
+   could cite.
 2. Label the passages S1..Sn and ask the provider for a JSON draft.
 3. Ground the draft: keep only claims that cite passages from step 1.
 4. Return claims with resolved citations (chunk ids, titles, line ranges), plus
@@ -12,7 +13,7 @@ from __future__ import annotations
 
 import logging
 import uuid
-from collections.abc import Sequence
+from collections.abc import Collection, Sequence
 from dataclasses import dataclass
 
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -76,6 +77,7 @@ async def answer_question(
     llm: LLMProvider,
     question: str,
     *,
+    scopes: Collection[str],
     services: Sequence[str] | None = None,
 ) -> Answer:
     retrieved = await retrieve(
@@ -85,6 +87,7 @@ async def answer_question(
         top_k=settings.retrieval_top_k,
         max_distance=settings.retrieval_max_distance,
         candidates=settings.retrieval_candidates,
+        scopes=scopes,
         services=services,
     )
     return await answer_from_retrieved(

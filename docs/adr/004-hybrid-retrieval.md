@@ -105,6 +105,21 @@ indexes it with a GIN index.
 - Two queries per retrieval, both exact. That is fine at about 100 chunks;
   see ADR 003, decision 6, for when to add an ANN index.
 
+## Addendum (3B, 2026-12-07): exact identifiers
+
+The English parser splits `IS_SYNTHETIC_REQUEST` into the stemmed words
+`synthet` and `request`. Prose about "synthetic requests" in another document
+ranked above the chunk that contains the key itself. A stemmed phrase query
+(`phraseto_tsquery`) did not help, because the same prose matches it too.
+
+The lexical channel now extracts underscore identifiers from the query
+(`UPPER_SNAKE` or `snake_case`; at most 5) and sorts first the matches whose raw
+text contains every one of them as a whole word, ignoring case
+(`text ~* '\mident\M'`). The rest keep their `ts_rank` order. The full-text
+match still decides which chunks are candidates, so the rule only reorders.
+`test_exact_identifier_ranks_first` covers four identifiers from the indexed
+corpus.
+
 ## Future extensions
 
 - Tune `RETRIEVAL_CANDIDATES`, RRF k, and the distance cap on the dev set once

@@ -428,16 +428,18 @@ Plan for 6–8 hours of implementation, 1–2 hours of official documentation, a
 
 **Outcome:** a measured retrieval baseline and a defensible search configuration.
 
-- [ ] Add lexical search, RRF, and authorization filters to both retrieval branches.
+- [x] Add lexical search, RRF, and authorization filters to both retrieval branches. *(Lexical + RRF in Week 2, ADR 004; access scopes in 3B, ADR 006.)*
 - [ ] Implement development-set Recall@5, MRR@5, citation support review, and timing output.
 - [ ] Compare no RAG, vector RAG, and hybrid RAG using the same answer model and question set.
-- [ ] Test exact error codes, stale document versions, irrelevant questions, and inaccessible documents.
+- [x] Test exact error codes, stale document versions, irrelevant questions, and inaccessible documents. *(Integration tests with mock providers; exact identifiers rank first per the ADR 004 addendum.)*
 - [ ] Select a chunking/top-k configuration using development data only.
 
-> **Progress (3A):** the evaluation runner (`make eval`) and a draft
-> `docs/evaluation.md` exist and are tested with mock providers. Lexical search
-> and RRF were added in Week 2 (ADR 004). No item is ticked: the metrics item
-> needs a run with real providers, and authorization filters are not built yet.
+> **Progress (3A, 3B):**
+> - The evaluation runner (`make eval`) and a draft `docs/evaluation.md` exist
+>   and are tested with mock providers. The metrics item stays open until it
+>   runs with real providers.
+> - Access scopes (ADR 006) and exact-identifier ranking (ADR 004 addendum) are
+>   built and tested.
 
 **Deliverables:** evaluation runner, baseline results, ADR 003, draft `docs/evaluation.md`.
 
@@ -445,7 +447,7 @@ Plan for 6–8 hours of implementation, 1–2 hours of official documentation, a
 
 - [ ] The run records commit, dataset hash, embedding version, prompts, model, and retrieval settings.
 - [ ] Development Recall@5 reaches 0.80 or failures are diagnosed and addressed before the next quality claim.
-- [ ] Cross-scope retrieval tests return no unauthorized content.
+- [x] Cross-scope retrieval tests return no unauthorized content. *(`test_access_scopes.py`, ADR 006.)*
 - [ ] The report records both improvements and regressions; hybrid search is retained only if justified.
 
 **Official learning resources:** [PostgreSQL full text search](https://www.postgresql.org/docs/current/textsearch.html) and [pgvector hybrid-search guidance](https://github.com/pgvector/pgvector#hybrid-search). Apply them by examining a query where semantic similarity misses an exact configuration key.

@@ -76,6 +76,7 @@ class RunConfig:
     top_k: int
     candidates: int
     max_distance: float
+    scopes: frozenset[str]
     answers: bool = True
 
 
@@ -152,9 +153,10 @@ def _searcher(
                 question,
                 top_k=config.top_k,
                 max_distance=config.max_distance,
+                scopes=config.scopes,
             )
         if mode == "lexical":
-            return await lexical_search(engine, question, top_k=config.top_k)
+            return await lexical_search(engine, question, top_k=config.top_k, scopes=config.scopes)
         return await retrieve(
             engine,
             embeddings,
@@ -162,6 +164,7 @@ def _searcher(
             top_k=config.top_k,
             max_distance=config.max_distance,
             candidates=config.candidates,
+            scopes=config.scopes,
         )
 
     return search
@@ -382,6 +385,7 @@ async def run_evaluation(
             "top_k": config.top_k,
             "candidates": config.candidates,
             "max_distance": config.max_distance,
+            "access_scopes": sorted(config.scopes),
         },
         "answers": config.answers,
         "providers": "mock" if mock else "real",
@@ -454,6 +458,7 @@ async def _main(argv: Sequence[str] | None = None) -> int:
         top_k=args.top_k or settings.retrieval_top_k,
         candidates=args.candidates or settings.retrieval_candidates,
         max_distance=args.max_distance or settings.retrieval_max_distance,
+        scopes=settings.allowed_scopes,
         answers=not args.no_answers,
     )
     engine = create_engine(settings, application_name="cloudops-eval")

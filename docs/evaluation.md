@@ -59,7 +59,7 @@ Each run writes `results/eval/<UTC time>-<commit>/`:
 
 | File | Content |
 | --- | --- |
-| `manifest.json` | The run record: git commit and dirty flag, split, sha256 of the case file and of the corpus manifest, the active index (embedding model, chunker version, document count), embedding model and dimension, LLM model, drafting prompt sha256 (null for the mock), retrieval settings, start and end time, and `providers` (`mock` or `real`) with a note. |
+| `manifest.json` | The run record: git commit and dirty flag, split, sha256 of the case file and of the corpus manifest, the active index (embedding model, chunker version, document count), embedding model and dimension, LLM model, drafting prompt sha256 (null for the mock), retrieval settings (including the caller's `access_scopes`), start and end time, and `providers` (`mock` or `real`) with a note. |
 | `cases.jsonl` | One row per (case, mode): ranked chunks with scores, Recall@k, reciprocal rank, timings, and the answer outcome. |
 | `summary.json` | Per-mode means, error counts and timing percentiles. |
 | `review.jsonl` | One row per (claim, citation): question, claim, cited passage, whether its document is relevant, and an empty `supported` field. |
@@ -83,6 +83,7 @@ kept with the run it came from.
   before any tuning ([datasets/evaluation/README.md](../datasets/evaluation/README.md)).
 - **No-RAG baseline:** the same model answering without passages needs its
   own prompt and a real model.
-- **Access-scope filters** in both channels, with cross-scope tests (3B).
+- **Unauthorized-access cases** in the evaluation set, scored as a hard gate.
+  Access-scope filtering itself is built and tested (ADR 006).
 - **Choose** chunking and top-k from development data only, and record both
   improvements and regressions.

@@ -33,6 +33,8 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import ARRAY, TSVECTOR
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from app.core.access import DEFAULT_ACCESS_SCOPE
+
 # Fixed in migration 0002 as vector(1024). Changing it needs a new migration and
 # re-embedding every chunk (ADR 003). A test checks the column matches.
 EMBEDDING_DIM = 1024
@@ -63,6 +65,10 @@ class Document(Base):
         ForeignKey("services.slug", ondelete="RESTRICT"), index=True
     )
     source_url: Mapped[str] = mapped_column(Text)
+    # Who may retrieve this document's chunks (ADR 006); migration 0004.
+    access_scope: Mapped[str] = mapped_column(
+        String(64), index=True, server_default=DEFAULT_ACCESS_SCOPE
+    )
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
 

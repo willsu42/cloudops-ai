@@ -24,7 +24,10 @@ from tests.conftest import DATASETS_DIR
 
 pytestmark = pytest.mark.db
 
-CONFIG = RunConfig(split="dev", modes=MODES, top_k=5, candidates=20, max_distance=0.8)
+PUBLIC = frozenset({"public"})
+CONFIG = RunConfig(
+    split="dev", modes=MODES, top_k=5, candidates=20, max_distance=0.8, scopes=PUBLIC
+)
 GIT = ("0123456789abcdef0123456789abcdef01234567", False)
 
 
@@ -68,6 +71,7 @@ async def test_dev_run_writes_a_complete_record(ingested: AsyncEngine, tmp_path:
         "top_k": 5,
         "candidates": 20,
         "max_distance": 0.8,
+        "access_scopes": ["public"],
     }
     assert manifest["providers"] == "mock" and "not a quality result" in manifest["note"]
 
@@ -105,7 +109,13 @@ async def test_dev_run_writes_a_complete_record(ingested: AsyncEngine, tmp_path:
 
 async def test_retrieval_only_run_skips_answers(ingested: AsyncEngine, tmp_path: Path) -> None:
     config = RunConfig(
-        split="dev", modes=("lexical",), top_k=3, candidates=20, max_distance=0.8, answers=False
+        split="dev",
+        modes=("lexical",),
+        top_k=3,
+        candidates=20,
+        max_distance=0.8,
+        scopes=PUBLIC,
+        answers=False,
     )
     output = await run_evaluation(
         ingested,

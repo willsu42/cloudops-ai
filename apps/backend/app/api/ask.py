@@ -1,6 +1,7 @@
 """POST /api/ask: a grounded answer with citations, or an explicit abstention.
 
-Synchronous: retrieval and drafting happen within the request. The question
+Synchronous: retrieval and drafting happen within the request. Retrieval sees
+only documents in the caller's scopes (ADR 006). The question
 text is never logged.
 """
 
@@ -8,11 +9,13 @@ from __future__ import annotations
 
 import logging
 import uuid
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.access import Principal, current_principal
 from app.rag.answer import Answer, answer_question
 from app.rag.retrieval import IndexMismatch, InvalidQuery
 
@@ -113,7 +116,11 @@ def _to_response(answer: Answer) -> AskResponse:
     response_model=AskResponse,
     responses={400: {}, 502: {}, 503: {}},
 )
-async def ask(body: AskRequest, request: Request) -> AskResponse:
+async def ask(
+    body: AskRequest,
+    request: Request,
+    principal: Annotated[Principal, Depends(current_principal)],
+) -> AskResponse:
     state = request.app.state
     try:
         answer = await answer_question(
@@ -122,6 +129,7 @@ async def ask(body: AskRequest, request: Request) -> AskResponse:
             state.embedding_provider,
             state.llm_provider,
             body.question,
+            scopes=principal.scopes,
             services=body.services,
         )
     except InvalidQuery as exc:

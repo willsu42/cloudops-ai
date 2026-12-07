@@ -1,7 +1,9 @@
 """Resolve a cited chunk to its exact stored passage and provenance.
 
-Only chunks in an active chunk set resolve; anything else is a 404, so a
-citation can never point at superseded or unknown text.
+Only chunks in an active chunk set whose document the caller may read
+resolve. Anything else is the same 404, so a citation can never point at
+superseded or unknown text, and a guessed id cannot reveal that a restricted
+chunk exists (ADR 006).
 """
 
 from __future__ import annotations
@@ -9,13 +11,15 @@ from __future__ import annotations
 import logging
 import uuid
 from datetime import date
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from app.core.access import Principal, current_principal
 from app.db.models import ChunkSet, Document, DocumentChunk, DocumentVersion
 
 router = APIRouter(prefix="/api/sources", tags=["sources"])
@@ -55,9 +59,13 @@ class SourceChunk(BaseModel):
 @router.get(
     "/{chunk_id}",
     response_model=SourceChunk,
-    responses={404: {"description": "No active chunk with this id"}, 503: {}},
+    responses={404: {"description": "No active, readable chunk with this id"}, 503: {}},
 )
-async def get_source(chunk_id: uuid.UUID, request: Request) -> SourceChunk:
+async def get_source(
+    chunk_id: uuid.UUID,
+    request: Request,
+    principal: Annotated[Principal, Depends(current_principal)],
+) -> SourceChunk:
     engine: AsyncEngine = request.app.state.engine
     stmt = (
         select(
@@ -84,7 +92,11 @@ async def get_source(chunk_id: uuid.UUID, request: Request) -> SourceChunk:
         .join(ChunkSet, ChunkSet.id == DocumentChunk.chunk_set_id)
         .join(Document, Document.id == ChunkSet.document_id)
         .join(DocumentVersion, DocumentVersion.id == DocumentChunk.document_version_id)
-        .where(DocumentChunk.id == chunk_id, ChunkSet.is_active)
+        .where(
+            DocumentChunk.id == chunk_id,
+            ChunkSet.is_active,
+            Document.access_scope.in_(sorted(principal.scopes)),
+        )
     )
     try:
         async with engine.connect() as conn:

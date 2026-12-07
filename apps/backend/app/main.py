@@ -11,6 +11,7 @@ from contextlib import asynccontextmanager
 from fastapi import FastAPI
 
 from app.api import ask, health, sources
+from app.core.access import local_principal
 from app.core.config import Settings, load_settings
 from app.core.logging import RequestContextMiddleware, configure_logging
 from app.db import create_engine
@@ -33,6 +34,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.engine = engine
     app.state.embedding_provider = get_embedding_provider(settings)
     app.state.llm_provider = get_llm_provider(settings)
+    # Until sign-in exists every request acts as this one local identity (ADR 006).
+    app.state.principal = local_principal(settings.allowed_scopes)
     app.add_middleware(RequestContextMiddleware)
     app.include_router(health.router)
     app.include_router(sources.router)

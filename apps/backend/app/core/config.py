@@ -13,6 +13,8 @@ from typing import Literal
 from pydantic import Field, ValidationError, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.core.access import parse_scopes
+
 
 def _repo_root() -> Path:
     # apps/backend/app/core/config.py -> repository root. Inside the container the
@@ -48,6 +50,9 @@ class Settings(BaseSettings):
     retrieval_max_distance: float = Field(default=0.8, gt=0, le=2)
     # Each channel (vector, lexical) returns this many candidates before fusion.
     retrieval_candidates: int = Field(default=20, ge=1, le=200)
+    # Scopes held by the fixed local identity until sign-in exists (ADR 006).
+    # Comma-separated, e.g. "public" or "public,restricted-ops".
+    access_scopes: str = "public"
 
     @field_validator("database_url")
     @classmethod
@@ -55,6 +60,17 @@ class Settings(BaseSettings):
         if not value.startswith("postgresql+asyncpg://"):
             raise ValueError("must start with 'postgresql+asyncpg://'")
         return value
+
+    @field_validator("access_scopes")
+    @classmethod
+    def _valid_scopes(cls, value: str) -> str:
+        if not parse_scopes(value):
+            raise ValueError("must name at least one scope")
+        return value
+
+    @property
+    def allowed_scopes(self) -> frozenset[str]:
+        return parse_scopes(self.access_scopes)
 
     @field_validator("provider_mode")
     @classmethod

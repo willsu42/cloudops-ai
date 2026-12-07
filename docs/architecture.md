@@ -75,6 +75,11 @@ erDiagram
 - `document_chunks.search_vector` is a generated `tsvector` (English) with a
   GIN index (migration `0003`). Retrieval fuses full-text and vector rankings
   with Reciprocal Rank Fusion; see [ADR 004](adr/004-hybrid-retrieval.md).
+- `documents.access_scope` (migration `0004`) limits who may retrieve a
+  document. Both retrieval channels and `/api/sources` filter on the caller's
+  scopes inside the query. Until sign-in exists, the caller is one local
+  identity configured by `ACCESS_SCOPES`; see
+  [ADR 006](adr/006-document-access-scopes.md).
 
 ### Corpus and evaluation boundaries
 

@@ -1,4 +1,4 @@
-# Handoff: Week 2 done with mocks; Week 3 3A done (AWS smoke test pending)
+# Handoff: Week 2 done with mocks; Week 3 3A–3B done (AWS smoke test pending)
 
 > For whoever picks this up next, person or Claude. Week 2 is done with mock
 > providers. Only the items in §3 that need AWS remain. Delete this file once
@@ -321,6 +321,42 @@ Pushed as `ef7fac6`. CI run 46434292838 passed every job.
   vectors match nothing within the distance cap), lexical and hybrid 0.722.
 - Not in 3A: access-scope filters (3B), the no-RAG baseline and `test.jsonl`
   (3C, with real providers). PLAN Week 3 has a progress note; nothing ticked.
+
+### 3B Access scopes and exact identifiers
+
+- **Access scopes (ADR 006):**
+  - Migration `0004` adds `documents.access_scope`, defaulting to `public`,
+    with a format check constraint. The manifest may set it per document, and
+    seeding validates and upserts it.
+  - `app/core/access.py` defines `Principal`, `current_principal`
+    (a FastAPI dependency) and `local_principal`. The app builds one local
+    principal from `ACCESS_SCOPES` (default `public`); requests cannot name
+    scopes.
+  - `scopes` is now a required argument of `vector_search`, `lexical_search`,
+    `retrieve` and `answer_question`. Both channels filter in the ranking
+    query. `/api/sources` filters too, and a restricted id gives the same 404
+    as an unknown one.
+  - The eval runner records `retrieval.access_scopes` in its manifest.
+- **Exact identifiers (ADR 004 addendum):** the lexical channel sorts first
+  the chunks whose raw text contains every underscore identifier in the query
+  as a whole word, ignoring case. Before this, the stemmed parser let prose
+  about "synthetic requests" rank above the chunk containing
+  `IS_SYNTHETIC_REQUEST`.
+- **Tests:**
+  - `tests/integration/test_access_scopes.py` adds a restricted fixture
+    document. It covers every channel, fusion, ask, sources, filter-before-rank,
+    and empty scopes, plus DB, manifest and settings validation.
+  - `test_exact_identifier_ranks_first` and
+    `test_identifier_priority_keeps_other_matches` are in
+    `test_retrieval.py`; `tests/unit/test_identifiers.py` is new.
+  - Stale versions and irrelevant questions were already covered
+    (`test_only_active_sets_are_searched`,
+    `test_source_api_404s_for_unknown_and_inactive_chunks`,
+    `test_distance_cap_returns_nothing_for_unrelated_text`,
+    `test_hybrid_returns_nothing_without_any_match`).
+- **PLAN §7 Week 3:** ticked the authorization-filter item, the error-code /
+  stale / irrelevant / inaccessible test item, and the cross-scope criterion.
+  The metrics, comparison and configuration items wait for real providers.
 
 ## 3. Remaining (pending AWS)
 
