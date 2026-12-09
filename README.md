@@ -1,18 +1,45 @@
 # CloudOps AI
 
-An evidence-grounded incident investigation assistant, under construction. The reference
-system is the [OpenTelemetry Demo](https://opentelemetry.io/docs/demo/), starting
-with its checkout flow.
+A **Retrieval-Augmented Generation (RAG)** system for incident investigation,
+under construction. It answers operations questions with **grounded, cited
+answers** drawn from a document knowledge base, and abstains when the evidence
+is missing. The reference system is the
+[OpenTelemetry Demo](https://opentelemetry.io/docs/demo/), starting with its
+checkout flow.
 
-> **Status: Weeks 1 and 2 done with mock providers; the real-provider smoke test is
-> pending AWS.** This repository contains a local application skeleton (API health
-> checks, database schema, seed data), a document corpus, and an ingestion pipeline
-> that stores chunks with **mock** embeddings. It also has hybrid (full-text + vector)
-> retrieval, a source lookup API, a question endpoint whose answers are grounded in
-> citations using a quoting **mock** model, and an ask page with a citation viewer.
-> Bedrock adapters are written and tested without AWS, but not enabled. It does
-> **not** yet investigate incidents, call a real model, or deploy to AWS. See
-> [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for the roadmap (Week 2 checklist in §7).
+**Stack:** Python, FastAPI, PostgreSQL + **pgvector**, SQLAlchemy (async), Alembic,
+React + TypeScript, Docker Compose, GitHub Actions. Model adapters target
+**Amazon Bedrock**: Titan Text Embeddings V2 and Claude.
+
+> **Status: Weeks 1–2 and Week 3 phases 3A–3B are done, with mock providers.
+> The real-provider smoke test is pending AWS.** The full RAG pipeline runs locally:
+> ingestion, chunking, embedding, hybrid retrieval, permission-aware filtering,
+> grounded answers with citations, an evaluation harness, and a citation viewer.
+> Embeddings and answers come from deterministic **mock** providers, so no
+> retrieval- or answer-quality numbers are claimed yet. Bedrock adapters are
+> written and tested offline, but not enabled. The project does **not** yet
+> investigate incidents (agent workflow), call a real model, or deploy to AWS. See
+> [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md) for the roadmap (§7).
+
+## RAG techniques in this repository
+
+Each item is implemented and tested. Links point to the code or the decision record.
+
+| Area | Techniques |
+| --- | --- |
+| **Ingestion pipeline** | Document parsing, Markdown **heading-aware chunking** with line-range provenance, **embedding generation** in batches, **incremental (idempotent) re-indexing** by content hash, versioned chunk sets with an **atomic index swap** on embedding-model change ([ingest.py](apps/backend/app/ingest.py), [ADR 003](docs/adr/003-chunk-storage-and-embeddings.md)) |
+| **Vector store** | **pgvector** `vector(1024)` columns, **cosine similarity** search with a distance threshold, embedding-model and dimension checks against the active index |
+| **Hybrid search** | **Dense vector retrieval** combined with **sparse keyword retrieval** (PostgreSQL full-text search, `ts_rank`), merged by **Reciprocal Rank Fusion (RRF)**. Metadata filters (service), and **exact-identifier boosting** for config keys such as `ENVOY_PORT` ([retrieval.py](apps/backend/app/rag/retrieval.py), [ADR 004](docs/adr/004-hybrid-retrieval.md)) |
+| **Access control** | **Permission-aware retrieval**: document access scopes enforced inside the ranking SQL (pre-filtering before ranking and fusion); restricted sources are indistinguishable from missing ones ([ADR 006](docs/adr/006-document-access-scopes.md)) |
+| **Grounded generation** | **Citation-grounded answers**: every claim cites retrieved passages, citations outside the retrieved set are removed, and the system **abstains** when evidence is insufficient (a guard against **hallucination**) ([answer.py](apps/backend/app/rag/answer.py), [ADR 005](docs/adr/005-grounded-answers-and-abstention.md)) |
+| **LLM integration** | Provider abstraction (mock / Amazon Bedrock), Claude via the Anthropic SDK's Bedrock client, Titan embeddings, **structured JSON output** (JSON schema) with validated parsing, offline adapter tests, and a separate billed smoke test ([providers/](apps/backend/app/providers), [docs/rag.md](docs/rag.md)) |
+| **RAG evaluation** | Labeled question set with dev/test split rules; retrieval metrics **Recall@k** and **MRR@k**; abstention accuracy; citation precision; p50/p95 latency; a vector vs. keyword vs. hybrid **ablation**; reproducible run manifests (commit, dataset hash, index, models, settings); a human **citation-support review** file ([evaluation/](apps/backend/app/evaluation), [docs/evaluation.md](docs/evaluation.md)) |
+| **Source attribution UI** | React ask page that shows cited claims, limitations, or the abstention, and opens each citation at its exact stored passage, with document version and line range |
+
+Not implemented yet: re-ranking (cross-encoder), query rewriting, an approximate
+nearest-neighbour index (HNSW; search is exact at the current size), agentic
+multi-step retrieval (LangGraph, planned for incident investigation), and cloud
+deployment.
 
 ## What exists
 
@@ -27,7 +54,7 @@ with its checkout flow.
 | Retrieval ([apps/backend/app/rag/retrieval.py](apps/backend/app/rag/retrieval.py)) | Hybrid search over active chunks: PostgreSQL full-text (English stemming, any-term match) and exact cosine vector search, fused with Reciprocal Rank Fusion. It has an optional service filter and a vector distance cap. Only documents in the caller's access scopes are searched ([ADR 006](docs/adr/006-document-access-scopes.md)), and chunks that contain a query's exact identifiers (such as `ENVOY_PORT`) rank first among keyword matches. An empty result means "no evidence". `POST /api/ask` uses it. See [ADR 004](docs/adr/004-hybrid-retrieval.md). |
 | Ask ([apps/backend/app/rag/answer.py](apps/backend/app/rag/answer.py)) | `POST /api/ask {"question": ..., "services": [...]}` returns:<br>- claims, each citing retrieved passages<br>- every retrieved passage<br>- limitations<br>- an `abstained` flag<br>Claims that cite passages not retrieved for this request are removed. With no evidence, it abstains without calling the model. The mock model only quotes sentences from the sources. See [ADR 005](docs/adr/005-grounded-answers-and-abstention.md). |
 | Bedrock adapters ([apps/backend/app/providers/bedrock.py](apps/backend/app/providers/bedrock.py)) | Titan Text Embeddings V2 (1024 dimensions) and Claude Haiku 5.5 through the Anthropic SDK's Bedrock client. **Code only, pending AWS verification:** tested without AWS, and `PROVIDER_MODE=aws` is still refused. See [docs/rag.md](docs/rag.md). |
-| Evaluation ([datasets/evaluation](datasets/evaluation)) | Case schema, split rules, and 11 labeled development cases. No held-out test set yet. |
+| Evaluation ([datasets/evaluation](datasets/evaluation), [app/evaluation](apps/backend/app/evaluation)) | Case schema, split rules, and 11 labeled development cases. `make eval` compares retrieval modes and writes a run record. No held-out test set yet. |
 | Frontend ([apps/frontend](apps/frontend)) | React page: ask a question, read the cited claims, limitations, or abstention, and open each citation to see the exact stored passage and its provenance. Also shows live backend readiness. |
 | CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) | Lint, type checks, tests (backend on pgvector), frontend build, secret scanning. |
 
@@ -193,7 +220,7 @@ docs/             Project plan, architecture, ADRs
 - [docs/architecture.md](docs/architecture.md): implemented local architecture vs. target
 - [docs/rag.md](docs/rag.md): embedding and drafting models, dimension, distance function, reindex procedure (pending AWS verification)
 - [docs/evaluation.md](docs/evaluation.md): evaluation runner, metric definitions, run record, citation review (draft; no quality results yet)
-- [docs/adr/](docs/adr/): architecture decision records (003: chunk storage, embedding dimension, accepted formats; 004: hybrid retrieval; 005: grounded answers and abstention)
+- [docs/adr/](docs/adr/): architecture decision records (003: chunk storage, embedding dimension, accepted formats; 004: hybrid retrieval; 005: grounded answers and abstention; 006: document access scopes)
 - [datasets/corpus/README.md](datasets/corpus/README.md): corpus sources and attribution
 
 ## License
